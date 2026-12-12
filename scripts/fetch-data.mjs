@@ -36,12 +36,37 @@ async function chart(sym) {
   return { candles, currency: r.meta.currency, dividendYield: divSum && last ? Math.round(divSum / last * 1000) / 10 : undefined };
 }
 
-async function news(sym, name) {
+async function yahooNews(q) {
   try {
-    const u = `https://query1.finance.yahoo.com/v1/finance/search?q=${encodeURIComponent(sym)}&quotesCount=0&newsCount=6`;
+    const u = `https://query1.finance.yahoo.com/v1/finance/search?q=${encodeURIComponent(q)}&quotesCount=0&newsCount=6`;
     const j = await (await fetch(u, { headers: UA })).json();
     return (j.news ?? []).map(n => ({ title: n.title, source: n.publisher, date: ymd(n.providerPublishTime), url: n.link }));
-  } catch { console.warn('  News fehlgeschlagen für', name); return []; }
+  } catch { return []; }
+}
+
+// Deutschsprachige Schlagzeilen über den Google-News-RSS-Feed (kostenlos, ohne Schlüssel).
+async function googleNews(name) {
+  try {
+    const u = `https://news.google.com/rss/search?q=${encodeURIComponent(`"${name}" Aktie when:7d`)}&hl=de&gl=DE&ceid=DE:de`;
+    const xml = await (await fetch(u, { headers: UA })).text();
+    const dec = t => t.replace(/<!\[CDATA\[|\]\]>/g, '').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').trim();
+    return [...xml.matchAll(/<item>([\s\S]*?)<\/item>/g)].slice(0, 6).map(([, it]) => {
+      const g = tag => dec((it.match(new RegExp(`<${tag}[^>]*>([\\s\\S]*?)</${tag}>`)) ?? [])[1] ?? '');
+      const source = g('source');
+      let title = g('title');
+      if (source && title.endsWith(' - ' + source)) title = title.slice(0, -(source.length + 3));
+      const d = new Date(g('pubDate'));
+      return { title, source: source || 'Google News', date: isNaN(d) ? '' : d.toISOString().slice(0, 10), url: g('link') };
+    }).filter(n => n.title);
+  } catch { return []; }
+}
+
+async function news(sym, name) {
+  const all = [...await googleNews(name), ...await yahooNews(sym)];
+  if (all.length < 3) all.push(...await yahooNews(name));
+  const seen = new Set();
+  return all.filter(n => { const k = n.title.toLowerCase().slice(0, 60); if (seen.has(k)) return false; seen.add(k); return true; })
+    .sort((a, b) => b.date.localeCompare(a.date)).slice(0, 8);
 }
 
 const stocks = [];

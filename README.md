@@ -18,6 +18,9 @@ Liegt `data.json` neben der App, wird sie automatisch genutzt. Ohne sie zeigt di
 `src/core/signal.ts`: Punktzahl −100 bis +100 aus Trend (±30), Momentum 6 Monate (±25), RSI (±15), Nachrichten (±15) und Risiko (−15 bis +5). Stufen: Kaufen ≥ 40, Eher kaufen ≥ 15, Halten, Eher verkaufen ≤ −15, Verkaufen ≤ −40. Regelbasiert, keine persönliche Anlageberatung.
 Unter „Einstellungen“ lässt sich eine `data.json` auch von Hand laden.
 
+## Einmalig: GitHub Pages einschalten
+Im Repository unter **Settings → Pages → Build and deployment → Source** „GitHub Actions“ wählen. Danach läuft die App unter `https://<benutzername>.github.io/aktienanalyse-app/` und wird werktags um 22:30 UTC mit neuen Daten aktualisiert (Kurse: Yahoo Finance, Schlagzeilen: Google News + Yahoo).
+
 ## Aufbau
 ```
 src/core/        reine Logik, ohne Browser-Abhängigkeit (läuft unverändert in der iOS-App)
