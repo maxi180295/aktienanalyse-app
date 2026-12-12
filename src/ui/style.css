@@ -149,8 +149,8 @@ form.ask{display:flex;gap:8px}
 .tt{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}.tt b{display:block;font-size:16px}.tt small{color:var(--mute);font-size:12px}
 .tch{margin:8px 0}.tch .sp{height:70px}.tch small{color:var(--mute);font-size:12px}
 .tk{display:flex;gap:12px;flex-wrap:wrap;font-size:13px;color:var(--mute)}
-.tn{list-style:none;padding:0;margin:10px 0 0;display:grid;gap:8px;border-top:1px solid var(--line);padding-top:10px}
-.tn li{display:flex;gap:8px;line-height:1.35}.tn small{display:block;color:var(--mute);font-size:12px}
+.tnews{list-style:none;padding:0;margin:10px 0 0;display:grid;gap:8px;border-top:1px solid var(--line);padding-top:10px}
+.tnews li{display:flex;gap:8px;line-height:1.35}.tnews small{display:block;color:var(--mute);font-size:12px}
 .dot{flex:none;width:8px;height:8px;border-radius:50%;margin-top:6px;background:var(--hold)}.dot.positiv{background:var(--up)}.dot.negativ{background:var(--down)}
 .chips button{min-height:36px}
 nav a{white-space:nowrap}

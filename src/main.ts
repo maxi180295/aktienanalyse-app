@@ -211,7 +211,7 @@ async function market() {
     <div class="date">${esc(today)} · Kurse Stand <span data-time>${timeStr(o.liveAt)}</span> Uhr</div>
     <h1>${esc(b.headline)}</h1>
     ${searchHtml()}
-    <div class="idx">${o.indices.map(i => `<div class="it"><span class="in">${esc(i.n)}</span><b>${px(i.last)}</b><span class="${cls(i.d1)} chg">${fmtPct(i.d1)}</span>${spark(i.id?.length ? i.id : i.sp, 120, 34, i.id?.length ? i.prev : undefined)}<small>${i.id?.length ? 'Verlauf heute' : '30 Tage'}</small></div>`).join('')}</div>
+    <div class="idx">${o.indices.map(i => `<div class="it"><span class="in">${esc(i.n)}</span><b>${px(i.last)}</b><span class="${cls(i.d1)} chg">${fmtPct(i.d1)}</span>${spark(i.id?.length ? i.id : i.sp, 120, 34, i.id?.length ? i.prev : undefined)}<small>${i.id?.length ? 'Tagesverlauf' : '30 Tage'}</small></div>`).join('')}</div>
     <div class="breadth"><span>${adv} von ${stocks.length} Aktien heute im Plus</span><div class="bb"><i style="width:${(adv / (stocks.length || 1) * 100).toFixed(1)}%"></i></div></div>
   </div></section>
 
@@ -264,7 +264,7 @@ function cardHtml(s: OvStock) {
     <div class="sct"><span><b>${esc(s.n)}</b><small>${esc(s.s)}${s.sec ? ' · ' + esc(s.sec) : ''}</small></span>${pill(s.sl)}</div>
     <div class="scm"><span class="px"><span data-lp="${esc(s.s)}">${px(s.last)}</span> <small>${esc(s.cur)}</small></span><span class="${cls(s.d1)}" data-lc="${esc(s.s)}">${fmtPct(s.d1)}</span></div>
     ${spark(intraday ? s.id! : s.sp, 240, 44, intraday ? s.prev : undefined)}
-    <div class="scf"><span>${intraday ? 'Verlauf heute' : '30 Tage'} · 1 Monat ${fmtPct(s.m1)}</span><span>Risiko ${riskBar(s.risk)}</span></div>
+    <div class="scf"><span>${intraday ? 'Tagesverlauf' : '30 Tage'} · 1 Monat ${fmtPct(s.m1)}</span><span>Risiko ${riskBar(s.risk)}</span></div>
   </a>`;
 }
 
@@ -318,9 +318,9 @@ function showTip(el: HTMLElement) {
   const intraday = s.id && s.id.length > 3;
   tip.innerHTML = `<div class="tt"><span><b>${esc(s.n)}</b><small>${esc(s.s)} · ${esc(s.g.join(', '))}</small></span>${pill(s.sl)}</div>
     <div class="scm"><span class="px">${px(s.last)} <small>${esc(s.cur)}</small></span><span class="${cls(s.d1)}"><b>${fmtPct(s.d1)}</b> heute</span></div>
-    <div class="tch">${spark(intraday ? s.id! : s.sp, 300, 70, intraday ? s.prev : undefined)}<small>${intraday ? `Tagesverlauf bis ${timeStr(ov?.liveAt)} Uhr` : 'Letzte 30 Handelstage'}</small></div>
+    <div class="tch">${spark(intraday ? s.id! : s.sp, 300, 70, intraday ? s.prev : undefined)}<small>${intraday ? `Tagesverlauf, Stand ${timeStr(ov?.liveAt)} Uhr` : 'Letzte 30 Handelstage'}</small></div>
     <div class="tk"><span>1 Woche <b class="${cls(s.w1)}">${fmtPct(s.w1)}</b></span><span>1 Monat <b class="${cls(s.m1)}">${fmtPct(s.m1)}</b></span><span>${esc(s.tr)}</span></div>
-    ${s.news.length ? `<ul class="tn">${s.news.map(n => `<li><i class="dot ${n.tone}"></i><span>${esc(n.t)}<small>${esc(n.src)} · ${esc(n.d)}</small></span></li>`).join('')}</ul>` : '<p class="mute">Keine aktuellen Schlagzeilen.</p>'}`;
+    ${s.news.length ? `<ul class="tnews">${s.news.map(n => `<li><i class="dot ${n.tone}"></i><span>${esc(n.t)}<small>${esc(n.src)} · ${esc(n.d)}</small></span></li>`).join('')}</ul>` : '<p class="mute">Keine aktuellen Schlagzeilen.</p>'}`;
   tip.hidden = false;
   const r = el.getBoundingClientRect(), tw = tip.offsetWidth, th = tip.offsetHeight;
   let x = r.left + r.width / 2 - tw / 2, y = r.bottom + 8;
