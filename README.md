@@ -18,6 +18,9 @@ Die App lädt `overview.json` (alle Werte kompakt), `live.json` (Kurse alle 15 M
 Der Workflow `daten.yml` erzeugt sie: werktags alle 15 Minuten Kurse, um 08:30 und 22:30 UTC alles (Historie, News, Signale). Universum: DAX, MDAX, Europa-Auswahl, S&P 500 und Nasdaq-100 (aus Wikipedia), Japan, Hongkong/China, weitere Asien (`scripts/lists.ts`).
 Erfundene Beispieldaten gibt es nur als deutlich markierte Vorschau.
 
+## Funktionen (v0.4)
+Markt mit Indizes, Suche, Top-Listen, Heatmap · Branchenansicht · Vergleich von bis zu 4 Aktien · Musterdepot mit Spielgeld (Wechselkurse aus live.json) · Kursalarme (solange die App offen ist) · Dunkelmodus · Sekunden-Live für US-Aktien mit eigenem Finnhub-Schlüssel · Detailseite mit Trend-Kacheln, Monatsrenditen, 52-Wochen-Spanne und statistischer 3-Monats-Spanne (Trend halbiert, Bänder ±1σ/±2σ, keine Vorhersage).
+
 ## Kauf-/Verkaufssignal
 `src/core/signal.ts`: Punktzahl −100 bis +100 aus Trend (±30), Momentum 6 Monate (±25), RSI (±15), Nachrichten (±15) und Risiko (−15 bis +5). Stufen: Kaufen ≥ 40, Eher kaufen ≥ 15, Halten, Eher verkaufen ≤ −15, Verkaufen ≤ −40. Regelbasiert, keine persönliche Anlageberatung.
 Unter „Einstellungen“ lässt sich eine `data.json` auch von Hand laden.

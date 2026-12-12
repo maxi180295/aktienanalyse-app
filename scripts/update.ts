@@ -7,7 +7,7 @@ import { existsSync } from 'node:fs';
 import { analyze } from '../src/core/analysis';
 import type { StockData, NewsItem, Market } from '../src/core/types';
 import type { Overview, OvStock, OvIndex, Live } from '../src/data/overview';
-import { GROUPS, INDICES, SECTORS, wikiUS } from './lists';
+import { FX, GROUPS, INDICES, SECTORS, wikiUS } from './lists';
 
 const [mode = 'full', dir = 'daten'] = process.argv.slice(2);
 const UA = { 'User-Agent': 'Mozilla/5.0 (aktienanalyse-prototyp)' };
@@ -59,7 +59,11 @@ async function googleNews(name: string): Promise<NewsItem[]> {
   } catch { return []; }
 }
 
-const shortName = (n: string) => n.replace(/\s+(AG|SE|S\.A\.|SA|N\.V\.|NV|plc|PLC|Inc\.?|Corporation|Corp\.?|Co\.,? Ltd\.?|Ltd\.?|Limited|Holdings?|Group|& Co\. KGaA|KGaA|GmbH)\b.*$/i, '').replace(/,\s*$/, '').trim() || n;
+const titleCase = (n: string) => n.length > 5 && n === n.toUpperCase() && /[A-Z]{3}/.test(n)
+  ? n.toLowerCase().replace(/(^|[\s\-./(])([a-zäöü])/g, (_, a, b) => a + b.toUpperCase()).replace(/\bAg\b/g, 'AG').replace(/\bSe\b/g, 'SE')
+  : n;
+const shortName = (n: string) => titleCase(shortName0(n));
+const shortName0 = (n: string) => n.replace(/\s+(AG|SE|S\.A\.|SA|N\.V\.|NV|plc|PLC|Inc\.?|Corporation|Corp\.?|Co\.,? Ltd\.?|Ltd\.?|Limited|Holdings?|Group|& Co\. KGaA|KGaA|GmbH)\b.*$/i, '').replace(/,\s*$/, '').trim() || n;
 
 async function full() {
   type Entry = { symbol: string; groups: Set<string>; market: Market; name?: string; sector?: string };
@@ -90,7 +94,7 @@ async function full() {
     const kind = meta.instrumentType === 'ETF' || /ETF/i.test(meta.longName ?? '') ? 'ETF' : 'Aktie';
     const news = await newsFor(e.symbol, name);
     const data: StockData = {
-      instrument: { symbol: e.symbol, name, market: e.market, currency: meta.currency, sector: e.sector ?? SECTORS[e.symbol] ?? '', kind, dividendYield: divSum ? Math.round(divSum / last * 1000) / 10 : undefined },
+      instrument: { symbol: e.symbol, name, market: e.market, currency: meta.currency, sector: SECTORS[e.symbol] ?? e.sector ?? '', kind, dividendYield: divSum ? Math.round(divSum / last * 1000) / 10 : undefined },
       candles, news,
     };
     const a = analyze(data);
@@ -141,7 +145,13 @@ async function live(ov?: Overview) {
     const id = closes.filter((_: number, i: number) => i % 3 === 0 || i === closes.length - 1);
     if (last) q[s] = [r2(last), r2(prev ?? 0), id];
   });
-  const l: Live = { at: new Date().toISOString(), q };
+  const fx: Record<string, number> = { EUR: 1 };
+  await pool(FX, 4, async ([s, cur]) => {
+    const r = await chart(s, '1d', '1d');
+    const rate = r?.meta?.regularMarketPrice;
+    if (rate) fx[cur] = 1 / rate;   // EUR je 1 Einheit der Währung
+  });
+  const l: Live = { at: new Date().toISOString(), q, fx };
   await writeFile(`${dir}/live.json`, JSON.stringify(l));
   console.log(`Live: ${Object.keys(q).length} von ${syms.length} Kursen`);
 }

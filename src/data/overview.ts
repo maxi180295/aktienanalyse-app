@@ -15,7 +15,7 @@ export interface OvIndex { s: string; n: string; last: number; prev: number; d1:
 export interface Overview { generatedAt: string; liveAt?: string; source: string; indices: OvIndex[]; stocks: OvStock[] }
 
 /** live.json: alle 15 Minuten. q[symbol] = [letzter Kurs, Vortagesschluss, Tagesverlauf] */
-export interface Live { at: string; q: Record<string, [number, number, number[]]> }
+export interface Live { at: string; q: Record<string, [number, number, number[]]>; fx?: Record<string, number> }
 
 export function applyLive(ov: Overview, live: Live | null): Overview {
   if (!live) return ov;

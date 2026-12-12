@@ -16,10 +16,7 @@ export const GROUPS: Group[] = [
   { name: 'Asien sonstige', market: 'ASIA', symbols: ['2330.TW', '2317.TW', '2454.TW', '005930.KS', '000660.KS', '005380.KS', 'RELIANCE.NS', 'TCS.NS', 'INFY.NS', 'HDFCBANK.NS'] },
 ];
 
-export const SECTORS: Record<string, string> = {
-  'SAP.DE': 'Software', 'SIE.DE': 'Industrie', 'ALV.DE': 'Versicherung', 'DTE.DE': 'Telekom', 'RHM.DE': 'Rüstung', 'ASML.AS': 'Halbleiter',
-  'MC.PA': 'Luxusgüter', 'NOVO-B.CO': 'Pharma', 'EUNL.DE': 'Welt-ETF', 'VWCE.DE': 'Welt-ETF', '7203.T': 'Auto', '2330.TW': 'Halbleiter', '9988.HK': 'Handel & Cloud',
-};
+export const SECTORS: Record<string, string> = {};
 
 const GICS: Record<string, string> = {
   'Information Technology': 'Technologie', 'Health Care': 'Gesundheit', 'Financials': 'Finanzen', 'Consumer Discretionary': 'Konsum (zyklisch)',
@@ -53,3 +50,26 @@ export async function wikiUS(): Promise<{ symbol: string; name: string; sector: 
   }
   return out;
 }
+
+// Branchen für die Werte außerhalb des S&P 500 (dort kommt die Branche aus Wikipedia).
+const SECTOR_LIST: Record<string, string> = {
+  'Technologie': 'SAP.DE IFX.DE AIXA.DE NDX1.DE JEN.DE NEM.DE TMV.DE BC8.DE IOS.DE ASML.AS NOKIA.HE ERIC-B.ST AAPL MSFT NVDA AVGO ADBE CRM ORCL AMD INTC CSCO PLTR 6758.T 6861.T 8035.T 6981.T 6857.T 7751.T 1810.HK 2330.TW 2317.TW 2454.TW 005930.KS 000660.KS TCS.NS INFY.NS',
+  'Finanzen': 'ALV.DE CBK.DE DBK.DE DB1.DE HNR1.DE MUV2.DE PAH3.DE TLX.DE AG1.DE INGA.AS ADYEN.AS BNP.PA CS.PA SAN.MC BBVA.MC ISP.MI UCG.MI UBSG.SW ZURN.SW HSBA.L BARC.L BRK-B JPM V MA BAC GS 8306.T 8316.T 8766.T 1299.HK 0939.HK 1398.HK 0005.HK 0388.HK 2318.HK HDFCBANK.NS',
+  'Gesundheit': 'BAYN.DE FRE.DE FME.DE MRK.DE QIA.DE SRT3.DE SHL.DE SAN.PA EL.PA NOVO-B.CO ROG.SW NOVN.SW AZN.L GSK.L LLY UNH JNJ PFE MRK ABBV 4502.T 7741.T 4568.T 2269.HK',
+  'Konsum (zyklisch)': 'ADS.DE BMW.DE CON.DE MBG.DE P911.DE VOW3.DE ZAL.DE BOSS.DE PUM.DE HLE.DE TUI1.DE DHER.DE MC.PA RMS.PA KER.PA ITX.MC RACE.MI STLAM.MI AMZN TSLA HD MCD NKE 7203.T 9983.T 7267.T 6902.T 4661.T 9988.HK 3690.HK 9618.HK 1211.HK 2020.HK 0027.HK 005380.KS',
+  'Basiskonsum': 'BEI.DE HEN3.DE AD.AS HEIA.AS OR.PA BN.PA RI.PA ABI.BR NESN.SW ULVR.L WMT PG COST KO PEP 2914.T',
+  'Industrie': 'AIR.DE BNR.DE DTG.DE DHL.DE G1A.DE MTX.DE RHM.DE SIE.DE ENR.DE LHA.DE FRA.DE HAG.DE KGX.DE RAA.DE HOT.DE KBX.DE GBF.DE R3NK.DE 8TRA.DE KRN.DE SIX2.DE RENK.DE WKL.AS SU.PA AIR.PA DG.PA SAF.PA SGO.PA ABBN.SW VOLV-B.ST ATCO-A.ST BA 6501.T 8058.T 8031.T 6098.T 6367.T 6954.T 7011.T 0001.HK',
+  'Kommunikation': 'DTE.DE UTDI.DE EVD.DE FNTN.DE G24.DE RRTL.DE SAX.DE PRX.AS VOD.L GOOGL META NFLX DIS 9984.T 7974.T 9432.T 9433.T 0700.HK 0941.HK 9999.HK 1024.HK 9888.HK',
+  'Rohstoffe': 'BAS.DE HEI.DE SY1.DE TKA.DE EVK.DE WCH.DE LXS.DE SDF.DE FPE3.DE AI.PA RIO.L 4063.T',
+  'Energie': 'TTE.PA ENI.MI SHEL.L BP.L XOM CVX 0883.HK RELIANCE.NS',
+  'Versorger': 'EOAN.DE RWE.DE IBE.MC ENEL.MI',
+  'Immobilien': 'VNA.DE LEG.DE TEG.DE AT1.DE DWNI.DE 0016.HK',
+  'ETF': 'EUNL.DE VWCE.DE',
+};
+for (const [sec, list] of Object.entries(SECTOR_LIST)) for (const s of list.split(' ')) SECTORS[s] ??= sec;
+
+/** Wechselkurse: Yahoo-Symbol → Währung (Kurs = Einheiten der Währung je 1 EUR). */
+export const FX: [string, string][] = [
+  ['EURUSD=X', 'USD'], ['EURGBP=X', 'GBP'], ['EURCHF=X', 'CHF'], ['EURJPY=X', 'JPY'], ['EURHKD=X', 'HKD'], ['EURDKK=X', 'DKK'],
+  ['EURSEK=X', 'SEK'], ['EURTWD=X', 'TWD'], ['EURKRW=X', 'KRW'], ['EURINR=X', 'INR'], ['EURNOK=X', 'NOK'], ['EURCNY=X', 'CNY'],
+];

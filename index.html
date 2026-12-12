@@ -15,9 +15,13 @@
     <a class="brand" href="#markt">Aktienanalyse</a><span id="livedot" class="livedot" hidden></span>
     <nav>
       <a href="#markt" data-nav="markt">Markt</a>
+      <a href="#branchen" data-nav="branchen">Branchen</a>
+      <a href="#vergleich" data-nav="vergleich">Vergleich</a>
+      <a href="#depot" data-nav="depot">Depot</a>
       <a href="#alle" data-nav="alle">Alle Werte</a>
       <a href="#einstellungen" data-nav="einstellungen">Einstellungen</a>
     </nav>
+    <button id="themebtn" class="themebtn" type="button">Auto</button>
   </div>
 </header>
 <div id="banner" class="banner" hidden>Vorschau mit <b>erfundenen Beispieldaten</b>. Die echte App mit aktuellen Kursen läuft auf GitHub Pages.</div>
@@ -27,6 +31,7 @@
 </footer>
 <div id="dlg" class="dlg" hidden></div>
 <div id="tip" class="tip-pop" hidden role="tooltip"></div>
+<div id="toasts" class="toasts" aria-live="polite"></div>
 <script type="module" src="/src/main.ts"></script>
 </body>
 </html>
