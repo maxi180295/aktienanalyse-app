@@ -9,6 +9,7 @@ import { applyLive } from './data/overview';
 import { demo, loadLive, loadOverview, loadStock, mergeLive, newsTone, toOv } from './data/remote';
 import { validate } from './data/provider';
 import { store } from './ui/store';
+import { FinnhubLive, usSymbol } from './data/finnhub';
 
 // ---------- Zustand ----------
 const engines: TextEngine[] = [new RuleEngine(), new ClaudeEngine()];
@@ -25,6 +26,9 @@ let range = store.get('range', 126);
 let heatGroup = store.get('heat', 'DAX');
 let topMode = store.get('top', 'up');
 const chats = new Map<string, { me: boolean; text: string }[]>();
+let fhKey: string = store.get('finnhub', '');
+let fh: FinnhubLive | null = null;
+const ticks = new Map<string, { p: number; t: number }>();   // Sekunden-Kurse (US)
 
 const app = document.getElementById('app')!;
 const dlg = document.getElementById('dlg')!;
@@ -59,6 +63,7 @@ function setOverview(o: Overview, l: Live | null) {
   base = o; live = l;
   ov = applyLive(o, l);
   bySym = new Map(ov.stocks.map(s => [s.s, s]));
+  for (const [sym, x] of ticks) applyTick(sym, x.p);
   preview = o.source === 'demo';
   document.getElementById('banner')!.hidden = !preview;
   document.getElementById('src')!.textContent = preview
@@ -70,7 +75,8 @@ async function start() {
   try {
     const [o, l] = await Promise.all([loadOverview(), loadLive()]);
     setOverview(o, l);
-    route();
+    await route();
+    startLive();
     setInterval(refresh, 60_000);
   } catch (e) {
     console.warn(e);
@@ -106,16 +112,53 @@ async function getStock(sym: string): Promise<StockData> {
   return mergeLive(d, live);
 }
 
+// ---------- Sekunden-Live (Finnhub, US) ----------
+function applyTick(sym: string, p: number) {
+  const s = bySym.get(sym);
+  if (!s) return;
+  s.last = p; s.d1 = s.prev ? (p / s.prev - 1) * 100 : s.d1;
+}
+function onTrade(fsym: string, p: number, t: number) {
+  const sym = fsym.replace('.', '-');
+  ticks.set(sym, { p, t });
+  const before = bySym.get(sym)?.last;
+  applyTick(sym, p);
+  const s = bySym.get(sym);
+  if (!s) return;
+  document.querySelectorAll<HTMLElement>(`[data-lp="${CSS.escape(sym)}"]`).forEach(e => {
+    e.textContent = px(p);
+    if (before !== undefined && before !== p) { e.classList.remove('fu', 'fd'); void e.offsetWidth; e.classList.add(p > before ? 'fu' : 'fd'); }
+  });
+  document.querySelectorAll<HTMLElement>(`[data-lc="${CSS.escape(sym)}"]`).forEach(e => { e.textContent = fmtPct(s.d1); e.className = cls(s.d1); });
+}
+function startLive() {
+  fh?.stop(); fh = null;
+  const dot = document.getElementById('livedot')!;
+  if (!fhKey) { dot.hidden = true; return; }
+  fh = new FinnhubLive(fhKey, onTrade);
+  fh.onStatus = st => { dot.hidden = st === 'aus'; dot.dataset.st = st; dot.textContent = st === 'live' ? 'US live' : st === 'fehler' ? 'Live: Schlüssel prüfen' : 'Live verbindet …'; const e = document.getElementById('fhst'); if (e) e.textContent = dot.textContent; };
+  fh.start();
+  liveWatch();
+}
+/** Abonniert die US-Werte, die gerade sichtbar sind (plus Watchlist). */
+function liveWatch() {
+  if (!fh) return;
+  const shown = [...document.querySelectorAll<HTMLElement>('[data-lp]')].map(e => e.dataset.lp!);
+  const syms = [...new Set([...shown, ...watch])].map(usSymbol).filter((x): x is string => !!x);
+  fh.watch(syms);
+}
+
 // ---------- Routing ----------
 async function route() {
   hideTip();
   if (!ov) return noData();
   const h = location.hash.slice(1) || 'markt';
   document.querySelectorAll<HTMLAnchorElement>('nav a').forEach(a => a.classList.toggle('on', a.dataset.nav === h || (h.startsWith('a-') && a.dataset.nav === 'markt')));
-  if (h.startsWith('a-')) { const s = symOfKey(h); if (s) return detail(s); }
-  if (h === 'alle') return allStocks();
-  if (h === 'einstellungen') return settings();
-  return market();
+  if (h.startsWith('a-')) { const s = symOfKey(h); if (s) { await detail(s); return liveWatch(); } }
+  if (h === 'alle') allStocks();
+  else if (h === 'einstellungen') settings();
+  else await market();
+  liveWatch();
 }
 addEventListener('hashchange', () => { route(); scrollTo(0, 0); });
 
@@ -219,7 +262,7 @@ function cardHtml(s: OvStock) {
   const intraday = s.id && s.id.length > 3;
   return `<a class="sc" href="#${key(s.s)}" data-sym="${esc(s.s)}" style="--c:${SIG_COL[s.sl]}">
     <div class="sct"><span><b>${esc(s.n)}</b><small>${esc(s.s)}${s.sec ? ' · ' + esc(s.sec) : ''}</small></span>${pill(s.sl)}</div>
-    <div class="scm"><span class="px">${px(s.last)} <small>${esc(s.cur)}</small></span><span class="${cls(s.d1)}">${fmtPct(s.d1)}</span></div>
+    <div class="scm"><span class="px"><span data-lp="${esc(s.s)}">${px(s.last)}</span> <small>${esc(s.cur)}</small></span><span class="${cls(s.d1)}" data-lc="${esc(s.s)}">${fmtPct(s.d1)}</span></div>
     ${spark(intraday ? s.id! : s.sp, 240, 44, intraday ? s.prev : undefined)}
     <div class="scf"><span>${intraday ? 'Verlauf heute' : '30 Tage'} · 1 Monat ${fmtPct(s.m1)}</span><span>Risiko ${riskBar(s.risk)}</span></div>
   </a>`;
@@ -254,7 +297,7 @@ function allStocks() {
       <thead><tr>${th('n', 'Name')}<th class="hide-s">Verlauf</th>${th('last', 'Kurs', 'r')}${th('d1', 'Heute', 'r')}${th('m1', '1 Monat', 'r hide-s')}${th('y1', '1 Jahr', 'r hide-s')}${th('sig', 'Signal')}</tr></thead>
       <tbody>${page.map(s => `<tr data-sym="${esc(s.s)}"><td><a href="#${key(s.s)}"><b>${esc(s.n)}</b></a><br><small class="mute">${esc(s.s)}</small></td>
         <td class="hide-s">${spark(s.id?.length ? s.id : s.sp, 90, 26, s.id?.length ? s.prev : undefined)}</td>
-        <td class="r">${px(s.last)} <small class="mute">${esc(s.cur)}</small></td><td class="r ${cls(s.d1)}">${fmtPct(s.d1)}</td>
+        <td class="r"><span data-lp="${esc(s.s)}">${px(s.last)}</span> <small class="mute">${esc(s.cur)}</small></td><td class="r"><span class="${cls(s.d1)}" data-lc="${esc(s.s)}">${fmtPct(s.d1)}</span></td>
         <td class="r hide-s ${cls(s.m1)}">${fmtPct(s.m1)}</td><td class="r hide-s ${cls(s.y1)}">${fmtPct(s.y1)}</td><td>${pill(s.sl)}</td></tr>`).join('')}</tbody>
     </table></div>
     <div class="pager"><button id="prev" ${allPage === 0 ? 'disabled' : ''}>← Zurück</button><span>Seite ${allPage + 1} von ${pages} · ${list.length} Werte</span><button id="next" ${allPage >= pages - 1 ? 'disabled' : ''}>Weiter →</button></div>
@@ -372,8 +415,8 @@ async function detail(sym: string) {
     <div><h1>${esc(i.name)}</h1>
     <p>${esc(r.headline)}</p>
     <div class="figs">
-      <div class="fig"><b>${px(o.last)}</b><span>Kurs (${esc(i.currency)}) · <span data-time>${timeStr(ov?.liveAt)}</span></span></div>
-      <div class="fig"><b>${fmtPct(o.d1)}</b><span>Heute</span></div>
+      <div class="fig"><b data-lp="${esc(o.s)}">${px(o.last)}</b><span>Kurs (${esc(i.currency)}) · ${usSymbol(o.s) && fh ? 'live' : `<span data-time>${timeStr(ov?.liveAt)}</span>`}</span></div>
+      <div class="fig"><b data-lc="${esc(o.s)}">${fmtPct(o.d1)}</b><span>Heute</span></div>
       <div class="fig"><b>${fmtPct(m.change1y)}</b><span>1 Jahr</span></div>
       <div class="fig"><b>${a.risk.level} / 5</b><span>Risiko: ${esc(a.risk.label)}</span></div>
     </div></div>
@@ -515,12 +558,25 @@ function settings() {
       </div>
     </div>
     <div>
+      <div class="card"><h2>Sekunden-Live für US-Aktien</h2>
+        <p class="mute">Mit einem kostenlosen Schlüssel von Finnhub laufen die Kurse von US-Aktien sekündlich mit (bis zu 50 gleichzeitig: deine Watchlist und was gerade angezeigt wird). Der Schlüssel bleibt nur in diesem Browser gespeichert.</p>
+        <ol class="mute steps"><li>Auf <a href="https://finnhub.io/register" target="_blank" rel="noopener">finnhub.io/register</a> kostenlos anmelden.</li><li>Im Dashboard den „API Key“ kopieren.</li><li>Hier einfügen und speichern.</li></ol>
+        <form id="fhf" class="ask"><input id="fhk" type="password" autocomplete="off" placeholder="Finnhub-Schlüssel" value="${esc(fhKey)}" aria-label="Finnhub-Schlüssel"><button class="pri">Speichern</button></form>
+        <p>Status: <b id="fhst">${fh ? esc(document.getElementById('livedot')!.textContent ?? '') : 'aus'}</b></p>
+      </div>
       <div class="card"><h2>Watchlist</h2><p>${watch.length} Werte beobachtet.</p><button id="edit" class="pri">Watchlist bearbeiten</button></div>
       <div class="card"><h2>Hinweis</h2><p class="mute">Diese App gibt keine Anlageberatung. Sie hilft dir, Kursbewegungen, Risiken und Nachrichten einzuordnen.</p></div>
     </div>
   </div></section>`;
   app.querySelectorAll<HTMLInputElement>('input[name=eng]').forEach(r => r.onchange = () => { engine = engines.find(e => e.id === r.value) ?? engines[0]; });
   document.getElementById('edit')!.onclick = openAdd;
+  (document.getElementById('fhf') as HTMLFormElement).onsubmit = ev => {
+    ev.preventDefault();
+    fhKey = (document.getElementById('fhk') as HTMLInputElement).value.trim();
+    store.set('finnhub', fhKey);
+    startLive();
+    document.getElementById('fhst')!.textContent = fhKey ? 'Live verbindet …' : 'aus';
+  };
   document.getElementById('file')!.onchange = async ev => {
     const f = (ev.target as HTMLInputElement).files?.[0];
     if (!f) return;

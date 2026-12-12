@@ -154,3 +154,13 @@ form.ask{display:flex;gap:8px}
 .dot{flex:none;width:8px;height:8px;border-radius:50%;margin-top:6px;background:var(--hold)}.dot.positiv{background:var(--up)}.dot.negativ{background:var(--down)}
 .chips button{min-height:36px}
 nav a{white-space:nowrap}
+.livedot{font-size:13px;font-weight:600;padding:3px 10px;border-radius:99px;background:color-mix(in srgb,var(--bandink) 12%,transparent);margin-inline-start:10px;margin-inline-end:auto}
+.livedot[hidden]{display:none}
+.livedot::before{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;background:#16c172;margin-inline-end:6px;vertical-align:1px}
+.livedot[data-st=verbinde]::before{background:#f5b400}.livedot[data-st=fehler]::before{background:#e8251a}
+@media(prefers-reduced-motion:no-preference){.livedot[data-st=live]::before{animation:pulse 1.6s infinite}}
+@keyframes pulse{50%{opacity:.3}}
+.fu{animation:fu 1s}.fd{animation:fd 1s}
+@keyframes fu{from{background:color-mix(in srgb,var(--up) 35%,transparent)}}
+@keyframes fd{from{background:color-mix(in srgb,var(--down) 35%,transparent)}}
+.steps{padding-inline-start:20px;margin:0 0 10px}
