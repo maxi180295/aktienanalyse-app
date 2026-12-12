@@ -1,0 +1,41 @@
+# Aktienanalyse – Browser-Prototyp (v0.1)
+
+Tägliches Briefing zur Watchlist, Analyse je Aktie (Kursverlauf, Trend, Risikostufe 1–5,
+bewertete Nachrichten, Ausblick in Szenarien, Einsteiger-Tipp) und ein Frage-Chat.
+Läuft komplett kostenlos im Browser, ohne KI-Schlüssel. **Keine Anlageberatung.**
+
+## Starten
+```bash
+npm install
+npm run dev        # Entwicklungsserver, http://localhost:5173
+npm run build      # erzeugt dist/index.html (eine einzige Datei, im Browser öffnen)
+npm test           # Tests für Kennzahlen, News-Bewertung und Analyse
+npm run daten      # echte Tageskurse + Schlagzeilen aus Yahoo Finance → public/data.json
+```
+Liegt `data.json` neben der App, wird sie automatisch genutzt; sonst laufen erfundene Beispieldaten.
+Unter „Einstellungen“ lässt sich eine `data.json` auch von Hand laden.
+
+## Aufbau
+```
+src/core/        reine Logik, ohne Browser-Abhängigkeit (läuft unverändert in der iOS-App)
+  indicators.ts  SMA, RSI, Volatilität, max. Rückschlag
+  analysis.ts    Trend, Risikostufe, Auffälligkeiten
+  news.ts        regelbasierte Bewertung von Schlagzeilen (DE/EN)
+  engine.ts      Schnittstelle "TextEngine" + Platzhalter ClaudeEngine
+  rule-engine.ts kostenlose Text-Engine: Briefing, Einschätzung, Szenarien, Antworten
+src/data/        Datenquellen hinter der Schnittstelle DataProvider (Demo, Snapshot)
+src/ui/          Oberfläche (Vanilla TypeScript), Speicher-Schicht
+scripts/         fetch-data.mjs: Yahoo Finance → data.json
+.github/workflows/daily.yml  werktags Daten holen, testen, bauen, auf GitHub Pages veröffentlichen
+```
+
+## Weg zur iOS-App
+Die App ist eine reine Web-App. Für iOS wird sie mit **Capacitor** in eine native Hülle gepackt
+(`npm i @capacitor/core @capacitor/ios && npx cap add ios`, dann in Xcode bauen).
+Dort kann ein zusätzlicher Provider die Kurse direkt abrufen (keine Browser-CORS-Sperre),
+`ui/store.ts` wechselt auf Capacitor Preferences, Push-Mitteilungen fürs Morgen-Briefing kommen dazu.
+
+## KI später einschalten
+`ClaudeEngine` in `src/core/engine.ts` ist vorbereitet. Der API-Schlüssel gehört nie in die App,
+sondern auf einen kleinen Server (z. B. Cloudflare Worker), den die App aufruft.
+Plan laut Konzept: Haiku für tägliches Briefing und Chat, Sonnet wöchentlich, Opus auf Knopfdruck.
