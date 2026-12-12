@@ -13,7 +13,7 @@ export class RuleEngine implements TextEngine {
   async report({ instrument: i, analysis: a }: StockContext): Promise<Report> {
     const m = a.metrics;
     const dir = m.change1d > 0.3 ? 'steigt' : m.change1d < -0.3 ? 'fällt' : 'bewegt sich kaum';
-    const headline = `${i.name} ${dir} (${fmtPct(m.change1d)}) – ${a.trend.label}, Risiko ${a.risk.label.toLowerCase()}`;
+    const headline = `Signal „${a.signal.label}“: ${i.name} ${dir} (${fmtPct(m.change1d)}), ${a.trend.label}, Risiko ${a.risk.label.toLowerCase()}`;
 
     const summary = [
       `${i.name} schloss zuletzt bei ${num(m.last)} ${i.currency}.`,
@@ -52,9 +52,13 @@ export class RuleEngine implements TextEngine {
     const m = a.metrics;
     const has = (...w: string[]) => w.some(x => s.includes(x));
 
-    if (has('kaufen', 'verkaufen', 'einsteigen', 'investieren', 'soll ich'))
-      return `Eine Kauf- oder Verkaufsempfehlung kann ich nicht geben – das wäre Anlageberatung. Was ich sagen kann: ${i.name} ist im ${a.trend.label} mit Risikostufe ${a.risk.level}/5. ` +
-        `Für Einsteiger gilt oft: nur Geld anlegen, das man länger nicht braucht, in Teilen kaufen (z. B. Sparplan) und nicht alles auf eine Aktie setzen.`;
+    if (has('kaufen', 'verkaufen', 'einsteigen', 'investieren', 'soll ich', 'empfehl', 'signal')) {
+      const g = a.signal;
+      return `Das Regel-Signal für ${i.name} lautet „${g.label}“ (${g.score > 0 ? '+' : ''}${g.score} von ±100 Punkten). Gründe: ` +
+        g.factors.map(f => `${f.name} ${f.points > 0 ? '+' : ''}${f.points} (${f.text})`).join('; ') +
+        `. Das Signal fasst Kursdaten und Schlagzeilen nach festen Regeln zusammen – es kennt weder deine finanzielle Lage noch die Firmenbilanz. ` +
+        `Faustregeln für Einsteiger: nur Geld anlegen, das man länger nicht braucht, in Teilen kaufen und breit streuen.`;
+    }
     if (has('warum', 'gefallen', 'gestiegen', 'fällt', 'steigt'))
       return `Heute ${fmtPct(m.change1d)}, diese Woche ${fmtPct(m.change1w)}. ` +
         (a.news.length ? `Mögliche Gründe aus den Schlagzeilen: ${a.news.slice(0, 2).map(n => `„${n.title}“ (${n.tone})`).join('; ')}. ` : '') +

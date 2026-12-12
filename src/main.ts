@@ -32,36 +32,54 @@ const ctxOf = (sym: string): StockContext | null => {
 };
 
 // ---------- Daten laden ----------
-async function pickProvider(): Promise<DataProvider> {
-  // Liegt eine data.json neben der App (z. B. per GitHub Action erzeugt), wird sie genutzt.
+async function realProvider(): Promise<DataProvider | null> {
+  // Echte Tagesdaten: data.json neben der App (täglich per GitHub Action aus Yahoo Finance erzeugt).
   try {
     const r = await fetch('./data.json', { method: 'HEAD', cache: 'no-cache' });
     if (r.ok) return new SnapshotProvider('./data.json');
   } catch { /* keine Datei */ }
-  return new DemoProvider();
+  return null;
 }
 
+let preview = false;
 function use(s: Snapshot) {
   snapshot = s;
+  preview = s.source === 'demo';
   byKey = new Map(s.stocks.map(d => [key(d.instrument.symbol), { data: d, analysis: analyze(d) }]));
-  const when = new Date(s.generatedAt).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' });
-  document.getElementById('src')!.textContent = s.source === 'demo'
-    ? 'Datenquelle: erfundene Beispieldaten (Demo-Modus).'
-    : `Datenquelle: ${s.source}, Stand ${when}.`;
+  const last = s.stocks.map(d => d.candles[d.candles.length - 1]?.date).sort().pop();
+  document.getElementById('src')!.textContent = preview
+    ? 'Datenquelle: erfundene Beispieldaten (Vorschau).'
+    : `Datenquelle: ${s.source}, letzter Handelstag ${last ?? '–'}, abgerufen ${new Date(s.generatedAt).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' })}.`;
+  document.getElementById('banner')!.hidden = !preview;
 }
 
 async function start() {
-  try {
-    use(await (await pickProvider()).load());
-  } catch (e) {
-    use(await new DemoProvider().load());
-    console.warn(e);
+  const p = await realProvider();
+  if (p) {
+    try { use(await p.load()); return route(); } catch (e) { console.warn(e); }
   }
-  route();
+  noData();
+}
+
+function noData() {
+  app.innerHTML = `<section class="hero"><div class="wrap narrow">
+    <h1>Noch keine echten Kursdaten geladen</h1>
+    <p>Die App arbeitet mit echten Tageskursen und Schlagzeilen aus Yahoo Finance. Diese kommen als Datei <code>data.json</code>, die jeden Werktag automatisch erzeugt wird, sobald die App auf GitHub läuft.</p>
+    <p>Hier in der Vorschau fehlt diese Datei noch. Du kannst eine <code>data.json</code> laden oder dir die Oberfläche mit Beispieldaten ansehen.</p>
+    <div class="acts"><label class="btn pri" for="nf">data.json laden</label><input type="file" id="nf" accept=".json,application/json" hidden>
+    <button id="pv">Oberfläche mit Beispieldaten ansehen</button></div><p id="nerr" class="err"></p>
+  </div></section>`;
+  document.getElementById('pv')!.onclick = async () => { use(await new DemoProvider().load()); route(); };
+  document.getElementById('nf')!.onchange = async ev => {
+    const f = (ev.target as HTMLInputElement).files?.[0];
+    if (!f) return;
+    try { use(validate(JSON.parse(await f.text()))); route(); } catch (e) { document.getElementById('nerr')!.textContent = (e as Error).message; }
+  };
 }
 
 // ---------- Routing ----------
 function route() {
+  if (!snapshot) return noData();
   const h = location.hash.slice(1) || 'briefing';
   document.querySelectorAll<HTMLAnchorElement>('nav a').forEach(a => a.classList.toggle('on', a.dataset.nav === h));
   if (h.startsWith('a-') && byKey.has(h)) return detail(h);
@@ -70,53 +88,85 @@ function route() {
 }
 addEventListener('hashchange', () => { route(); scrollTo(0, 0); });
 
+// ---------- Signale (Grafik) ----------
+const SIG_COL: Record<string, string> = { 'Kaufen': 'var(--buy)', 'Eher kaufen': 'var(--buy2)', 'Halten': 'var(--hold)', 'Eher verkaufen': 'var(--sell2)', 'Verkaufen': 'var(--sell)' };
+const pill = (l: string) => `<span class="pill" style="--c:${SIG_COL[l]}">${esc(l)}</span>`;
+
+function gauge(score: number, label: string) {
+  // Halbkreis-Tacho: links Verkaufen, rechts Kaufen
+  const segs = [['Verkaufen', -100, -40], ['Eher verkaufen', -40, -15], ['Halten', -15, 15], ['Eher kaufen', 15, 40], ['Kaufen', 40, 100]] as const;
+  const P = (v: number, r: number) => { const a = Math.PI * (1 - (v + 100) / 200); return [100 + r * Math.cos(a), 100 - r * Math.sin(a)]; };
+  const arc = (a: number, b: number) => { const [x1, y1] = P(a, 80), [x2, y2] = P(b, 80); return `M${x1.toFixed(1)},${y1.toFixed(1)} A80,80 0 0 1 ${x2.toFixed(1)},${y2.toFixed(1)}`; };
+  const [nx, ny] = P(score, 66);
+  return `<svg viewBox="0 0 200 118" class="gauge" role="img" aria-label="Signal ${esc(label)}, ${score} Punkte">
+    ${segs.map(([l, a, b]) => `<path d="${arc(a + 1, b - 1)}" stroke="${SIG_COL[l]}" stroke-width="18" fill="none" opacity="${l === label ? 1 : .35}"/>`).join('')}
+    <line x1="100" y1="100" x2="${nx.toFixed(1)}" y2="${ny.toFixed(1)}" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>
+    <circle cx="100" cy="100" r="7" fill="currentColor"/>
+    <text x="14" y="116" font-size="10" fill="currentColor" opacity=".8">Verkaufen</text><text x="186" y="116" font-size="10" fill="currentColor" opacity=".8" text-anchor="end">Kaufen</text>
+  </svg>`;
+}
+
+function signalBars(ctxs: StockContext[]) {
+  const rows = [...ctxs].sort((x, y) => y.analysis.signal.score - x.analysis.signal.score);
+  return `<div class="sbars">${rows.map(c => {
+    const g = c.analysis.signal, w = Math.abs(g.score) / 2;
+    return `<a class="sb" href="#${key(c.instrument.symbol)}"><span class="sbn">${esc(c.instrument.name)}</span>
+      <span class="sbt"><i style="${g.score >= 0 ? 'left:50%' : `left:${50 - w}%`};width:${Math.max(w, 1)}%;background:${SIG_COL[g.label]}"></i></span>
+      <span class="sbl">${esc(g.label)}</span></a>`;
+  }).join('')}<div class="sbx"><span></span><span>← Verkaufen</span><span>Kaufen →</span><span></span></div></div>`;
+}
+
 // ---------- Briefing ----------
 async function briefing() {
   const ctxs = watch.map(ctxOf).filter((c): c is StockContext => !!c);
   const b = await engine.briefing(ctxs);
   const avg = ctxs.length ? ctxs.reduce((s, c) => s + c.analysis.metrics.change1d, 0) / ctxs.length : 0;
   const up = ctxs.filter(c => c.analysis.metrics.change1d > 0).length;
-  const avgRisk = ctxs.length ? ctxs.reduce((s, c) => s + c.analysis.risk.level, 0) / ctxs.length : 0;
-  const alerts = ctxs.reduce((s, c) => s + c.analysis.signals.length, 0);
+  const buys = ctxs.filter(c => c.analysis.signal.score >= 15).length;
+  const sells = ctxs.filter(c => c.analysis.signal.score <= -15).length;
   const today = new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 
   app.innerHTML = `
-  <section class="hero"><div class="wrap">
-    <div class="date">Tagesbriefing · ${esc(today)}</div>
-    <h1>${esc(b.headline)}</h1>
-    ${b.paragraphs.map(p => `<p>${esc(p)}</p>`).join('')}
-    <div class="figs">
-      <div class="fig"><b>${fmtPct(avg)}</b><span>Ø Tagesveränderung</span></div>
-      <div class="fig"><b>${up} / ${ctxs.length}</b><span>Werte im Plus</span></div>
-      <div class="fig"><b>${num(avgRisk, 1)} / 5</b><span>Ø Risikostufe</span></div>
-      <div class="fig"><b>${alerts}</b><span>Auffälligkeiten heute</span></div>
+  <section class="hero"><div class="wrap split">
+    <div>
+      <div class="date">Tagesbriefing · ${esc(today)}</div>
+      <h1>${esc(b.headline)}</h1>
+      ${b.paragraphs.slice(0, 3).map(p => `<p>${esc(p)}</p>`).join('')}
+      <div class="figs">
+        <div class="fig"><b>${fmtPct(avg)}</b><span>Ø heute</span></div>
+        <div class="fig"><b>${up}/${ctxs.length}</b><span>im Plus</span></div>
+        <div class="fig"><b style="color:var(--buy)">${buys}</b><span>Kaufsignale</span></div>
+        <div class="fig"><b style="color:var(--sell)">${sells}</b><span>Verkaufssignale</span></div>
+      </div>
     </div>
+    <div class="panel"><h2>Signale deiner Watchlist</h2>${ctxs.length ? signalBars(ctxs) : '<p>Noch keine Werte.</p>'}</div>
   </div></section>
   <section class="sec"><div class="wrap">
-    <div class="head"><h2>Deine Watchlist</h2><button id="add" class="pri">Wert hinzufügen</button></div>
-    <div class="list">${ctxs.map(rowHtml).join('') || '<p class="mute">Noch keine Werte. Füge welche hinzu.</p>'}</div>
-    <p class="mute" style="margin-top:12px">Spalten: Name, Kursverlauf 3 Monate, Risikostufe, Veränderung heute. Tippe auf einen Wert für die Analyse.</p>
+    <div class="head"><h2>Deine Watchlist</h2><button id="add" class="pri">Werte bearbeiten</button></div>
+    <div class="cards">${ctxs.map(cardHtml).join('') || '<p class="mute">Noch keine Werte. Füge welche hinzu.</p>'}</div>
+    ${b.paragraphs.length > 3 ? `<div class="note">${b.paragraphs.slice(3).map(p => `<p>${esc(p)}</p>`).join('')}</div>` : ''}
   </div></section>`;
   document.getElementById('add')!.onclick = openAdd;
   drawSparks();
 }
 
-function rowHtml(c: StockContext) {
-  const m = c.analysis.metrics, i = c.instrument;
-  return `<a class="row" href="#${key(i.symbol)}">
-    <span class="nm"><b>${esc(i.name)}</b><small>${esc(i.symbol)} · ${esc(i.sector)} · ${esc(c.analysis.trend.label)}</small></span>
-    <span class="sp"><svg class="spark" data-sym="${esc(i.symbol)}" aria-hidden="true"></svg></span>
-    <span class="rk">${riskBar(c.analysis.risk.level)}</span>
-    <span class="num"><b>${num(m.last)}</b><br><small class="${cls(m.change1d)}">${fmtPct(m.change1d)}</small></span>
+function cardHtml(c: StockContext) {
+  const m = c.analysis.metrics, i = c.instrument, g = c.analysis.signal;
+  return `<a class="sc" href="#${key(i.symbol)}" style="--c:${SIG_COL[g.label]}">
+    <div class="sct"><span><b>${esc(i.name)}</b><small>${esc(i.symbol)} · ${esc(i.sector)}</small></span>${pill(g.label)}</div>
+    <div class="scm"><span class="px">${num(m.last)} <small>${esc(i.currency)}</small></span><span class="${cls(m.change1d)}">${fmtPct(m.change1d)}</span></div>
+    <svg class="spark" data-sym="${esc(i.symbol)}" aria-hidden="true"></svg>
+    <div class="scf"><span>3 Monate ${fmtPct(pctOf(c, 63))}</span><span>Risiko ${riskBar(c.analysis.risk.level)}</span></div>
   </a>`;
 }
+const pctOf = (c: StockContext, n: number) => { const v = byKey.get(key(c.instrument.symbol))!.data.candles; const a = v[Math.max(0, v.length - 1 - n)].close; return (v[v.length - 1].close - a) / a * 100; };
 
 function drawSparks() {
   document.querySelectorAll<SVGSVGElement>('svg.spark').forEach(svg => {
     const e = byKey.get(key(svg.dataset.sym!));
     if (!e) return;
     const v = e.data.candles.slice(-63).map(c => c.close);
-    const w = svg.clientWidth || 160, h = 36;
+    const w = svg.clientWidth || 260, h = 44;
     svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
     const col = v[v.length - 1] >= v[0] ? 'var(--up)' : 'var(--down)';
     svg.innerHTML = `<path d="${path(v, w, h, 3)}" fill="none" stroke="${col}" stroke-width="2"/>`;
@@ -175,23 +225,33 @@ async function detail(k: string) {
   <section class="hero"><div class="wrap">
     <a class="back" href="#briefing">← Zurück zum Briefing</a>
     <div class="date">${esc(i.symbol)} · ${esc(i.sector)} · ${esc(i.kind)} · ${esc(i.currency)}</div>
-    <h1>${esc(i.name)}</h1>
+    <div class="split">
+    <div><h1>${esc(i.name)}</h1>
     <p>${esc(r.headline)}</p>
     <div class="figs">
       <div class="fig"><b>${num(m.last)}</b><span>Letzter Kurs (${esc(i.currency)})</span></div>
       <div class="fig"><b>${fmtPct(m.change1d)}</b><span>Heute</span></div>
       <div class="fig"><b>${fmtPct(m.change1y)}</b><span>1 Jahr</span></div>
       <div class="fig"><b>${a.risk.level} / 5</b><span>Risiko: ${esc(a.risk.label)}</span></div>
+    </div></div>
+    <div class="panel center"><div class="date">Regel-Signal</div>${gauge(a.signal.score, a.signal.label)}
+      <div class="sig" style="color:${SIG_COL[a.signal.label]}">${esc(a.signal.label)}</div><div>${a.signal.score > 0 ? '+' : ''}${a.signal.score} von ±100 Punkten</div></div>
     </div>
   </div></section>
   <section class="sec"><div class="wrap grid2">
     <div>
+      <div class="card"><h2>Warum dieses Signal?</h2>
+        <div class="fac">${a.signal.factors.map(f => `<div class="fr"><span class="fn">${esc(f.name)}<small>${esc(f.text)}</small></span>
+          <span class="ft"><i style="${f.points >= 0 ? 'left:50%' : `left:${50 - Math.abs(f.points) / 30 * 50}%`};width:${Math.max(Math.abs(f.points) / 30 * 50, .8)}%;background:${f.points >= 0 ? 'var(--buy)' : 'var(--sell)'}"></i></span>
+          <span class="fp">${f.points > 0 ? '+' : ''}${f.points}</span></div>`).join('')}</div>
+        <p class="mute" style="margin-top:10px">Das Signal entsteht nach festen Regeln aus Kursverlauf, Schlagzeilen und Schwankung. Bilanzen, Bewertung und deine persönliche Lage fließen nicht ein. Es ist keine persönliche Anlageberatung.</p>
+      </div>
       <div class="card">
         <div class="head"><h2>Kursverlauf</h2>
           <div class="ranges" role="group" aria-label="Zeitraum">${[[21, '1 M'], [63, '3 M'], [126, '6 M'], [252, '1 J']].map(([d, l]) => `<button data-d="${d}" class="${d === range ? 'on' : ''}">${l}</button>`).join('')}</div>
         </div>
         <svg class="chart" id="chart" role="img" aria-label="Kursverlauf ${esc(i.name)}"></svg>
-        <p class="mute"><span style="color:var(--sky)">━</span> Kurs &nbsp; <span style="color:var(--acc)">┅</span> 200-Tage-Durchschnitt</p>
+        <p class="mute"><span style="color:var(--line2)">━</span> Kurs &nbsp; <span style="color:var(--acc)">┅</span> 200-Tage-Durchschnitt</p>
       </div>
       <div class="card"><h2>Einschätzung</h2><p>${esc(r.summary)}</p>
         ${a.signals.length ? `<h3>Auffällig</h3><ul class="signals">${a.signals.map(s => `<li>${esc(s)}</li>`).join('')}</ul>` : ''}
@@ -216,7 +276,7 @@ async function detail(k: string) {
       </div></div>
       <div class="card"><h2>Frag nach</h2>
         <div class="chat" id="chat" aria-live="polite"></div>
-        <div class="chips">${['Wie riskant ist die Aktie?', 'Warum hat sie sich bewegt?', 'Wie ist der Ausblick?', 'Soll ich kaufen?', 'Was ist der RSI?'].map(q => `<button data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>
+        <div class="chips">${['Kaufen oder verkaufen?', 'Wie riskant ist die Aktie?', 'Warum hat sie sich bewegt?', 'Wie ist der Ausblick?', 'Was ist der RSI?'].map(q => `<button data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>
         <form class="ask" id="ask"><input id="qq" placeholder="Deine Frage …" autocomplete="off" aria-label="Deine Frage"><button class="pri">Senden</button></form>
         <p class="mute" style="margin-top:8px">Antwortet heute regelbasiert. Freie Fragen folgen mit der KI-Anbindung.</p>
       </div>
@@ -275,10 +335,10 @@ function drawChart(svg: SVGSVGElement, data: StockData, days: number) {
   const dates = data.candles.slice(-n);
   svg.innerHTML = `
     ${ticks.map(t => `<line x1="${padL}" x2="${w - padR}" y1="${Y(t)}" y2="${Y(t)}" stroke="var(--line)"/><text x="${w - padR + 6}" y="${Y(t) + 4}" font-size="12" fill="var(--mute)">${num(t, t > 1000 ? 0 : 2)}</text>`).join('')}
-    <path d="${line} L${X(n - 1)},${h - pad} L${padL},${h - pad} Z" fill="var(--sky)" opacity=".12"/>
-    <path d="${line}" fill="none" stroke="var(--sky)" stroke-width="2.4" stroke-linejoin="round"/>
+    <path d="${line} L${X(n - 1)},${h - pad} L${padL},${h - pad} Z" fill="var(--line2)" opacity=".1"/>
+    <path d="${line}" fill="none" stroke="var(--line2)" stroke-width="2.4" stroke-linejoin="round"/>
     ${smaPath ? `<path d="${smaPath}" fill="none" stroke="var(--acc)" stroke-width="1.6" stroke-dasharray="5 4"/>` : ''}
-    <circle cx="${X(n - 1)}" cy="${Y(v[n - 1])}" r="4" fill="var(--sky)"/>
+    <circle cx="${X(n - 1)}" cy="${Y(v[n - 1])}" r="4" fill="var(--line2)"/>
     <text x="${padL}" y="${h - 1}" font-size="12" fill="var(--mute)">${esc(dates[0].date)}</text>
     <text x="${w - padR}" y="${h - 1}" font-size="12" fill="var(--mute)" text-anchor="end">${esc(dates[n - 1].date)}</text>`;
 }
@@ -293,11 +353,11 @@ function settings() {
         ${engines.map(e => `<label class="opt"><input type="radio" name="eng" value="${e.id}" ${e === engine ? 'checked' : ''} ${e.available ? '' : 'disabled'}><span><b>${esc(e.name)}</b><br><span class="mute">${e.available ? 'Erzeugt Briefing, Einschätzung und Antworten aus festen Regeln und Vorlagen.' : 'Vorbereitet, aber noch nicht aktiv. Kommt, sobald die Claude-Anbindung gewünscht ist.'}</span></span></label>`).join('')}
       </div>
       <div class="card"><h2>Daten</h2>
-        <p>Aktuelle Quelle: <b>${snapshot.source === 'demo' ? 'Beispieldaten (erfunden)' : esc(snapshot.source)}</b>, ${snapshot.stocks.length} Werte.</p>
+        <p>Aktuelle Quelle: <b>${preview ? 'Beispieldaten (erfunden, nur Vorschau)' : esc(snapshot.source)}</b>, ${snapshot.stocks.length} Werte.</p>
         <p class="mute">Echte Tageskurse kommen aus einer <code>data.json</code>, die das mitgelieferte Skript täglich aus Yahoo Finance erstellt. Du kannst eine solche Datei hier auch direkt laden.</p>
         <input type="file" id="file" accept=".json,application/json" aria-label="data.json laden">
         <p id="ferr" class="err"></p>
-        <button id="demo">Zurück zu den Beispieldaten</button>
+        <button id="demo">Oberfläche mit Beispieldaten ansehen</button>
       </div>
     </div>
     <div>

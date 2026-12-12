@@ -40,9 +40,11 @@ describe('Analyse mit Demo-Daten', async () => {
       expect(a.risk.level).toBeGreaterThanOrEqual(1);
       expect(a.risk.level).toBeLessThanOrEqual(5);
       expect(Number.isFinite(a.metrics.volatility)).toBe(true);
+      expect(a.signal.score).toBeGreaterThanOrEqual(-100);
+      expect(a.signal.factors).toHaveLength(5);
       const r = await eng.report({ instrument: s.instrument, analysis: a });
       expect(r.outlook).toHaveLength(3);
-      expect(await eng.answer('Soll ich kaufen?', { instrument: s.instrument, analysis: a })).toContain('Anlageberatung');
+      expect(await eng.answer('Soll ich kaufen?', { instrument: s.instrument, analysis: a })).toContain('Regel-Signal');
     }
   });
 });

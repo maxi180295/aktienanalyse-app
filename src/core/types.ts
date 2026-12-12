@@ -72,6 +72,7 @@ export interface Analysis {
   news: ScoredNews[];
   newsTone: Tone;
   signals: string[];   // auffällige Punkte des Tages
+  signal: import('./signal').Signal;
 }
 
 export interface Report {

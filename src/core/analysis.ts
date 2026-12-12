@@ -3,6 +3,7 @@
 import type { Analysis, Level, Metrics, StockData } from './types';
 import { ago, maxDrawdown, pctChange, rsi, sma, volatility } from './indicators';
 import { overallTone, scoreHeadline } from './news';
+import { computeSignal } from './signal';
 
 const clampLevel = (n: number): Level => Math.max(1, Math.min(5, Math.round(n))) as Level;
 
@@ -36,7 +37,7 @@ export function analyze(data: StockData): Analysis {
   if (m.sma50 && m.sma200) t += m.sma50 > m.sma200 ? 1 : -1;
   const ch3m = pctChange(ago(closes, 63), m.last);
   if (ch3m > 5) t++; else if (ch3m < -5) t--;
-  const label = t >= 2 ? 'Aufwärtstrend' : t <= -2 ? 'Abwärtstrend' : 'Seitwärts';
+  const label: Analysis['trend']['label'] = t >= 2 ? 'Aufwärtstrend' : t <= -2 ? 'Abwärtstrend' : 'Seitwärts';
   const strength = clampLevel(1 + Math.abs(t));
   const explanation =
     label === 'Aufwärtstrend'
@@ -69,7 +70,8 @@ export function analyze(data: StockData): Analysis {
   const crossed = crossedSma(closes);
   if (crossed) signals.push(crossed);
 
-  return { symbol: data.instrument.symbol, metrics: m, trend: { label, strength, explanation }, risk: { level, label: riskLabel, reasons }, news, newsTone, signals };
+  const base = { symbol: data.instrument.symbol, metrics: m, trend: { label, strength, explanation }, risk: { level, label: riskLabel, reasons }, news, newsTone, signals };
+  return { ...base, signal: computeSignal(base as Analysis, closes) } as Analysis;
 }
 
 function crossedSma(closes: number[]): string | null {
