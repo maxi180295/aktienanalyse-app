@@ -23,7 +23,10 @@ export function computeSignal(a: Analysis, closes: number[]): Signal {
   if (m.sma200) t += m.last > m.sma200 ? 15 : -15;
   if (m.sma50 && m.sma200) t += m.sma50 > m.sma200 ? 10 : -10;
   if (m.sma50) t += m.last > m.sma50 ? 5 : -5;
-  f.push({ name: 'Trend', points: t, max: 30, text: t > 0 ? 'Kurs über den langfristigen Durchschnitten' : t < 0 ? 'Kurs unter den langfristigen Durchschnitten' : 'Kein klarer Trend' });
+  const parts: string[] = [];
+  if (m.sma200) parts.push(`${m.last > m.sma200 ? 'über' : 'unter'} 200-Tage-Schnitt`);
+  if (m.sma50) parts.push(`${m.last > m.sma50 ? 'über' : 'unter'} 50-Tage-Schnitt`);
+  f.push({ name: 'Trend', points: t, max: 30, text: parts.length ? 'Kurs ' + parts.join(', ') : 'Zu wenig Kursdaten' });
 
   // 2) Momentum (max ±25): Entwicklung 6 Monate
   const ch6 = pctChange(ago(closes, 126), m.last);
@@ -35,8 +38,8 @@ export function computeSignal(a: Analysis, closes: number[]): Signal {
   if (m.rsi14 !== null) {
     if (m.rsi14 > 75) { r = -15; rt = `RSI ${m.rsi14.toFixed(0)}: stark heiß gelaufen`; }
     else if (m.rsi14 > 70) { r = -8; rt = `RSI ${m.rsi14.toFixed(0)}: heiß gelaufen`; }
-    else if (m.rsi14 < 30) { r = t > 0 ? 15 : 5; rt = `RSI ${m.rsi14.toFixed(0)}: überverkauft${t > 0 ? ' im Aufwärtstrend' : ''}`; }
-    else if (m.rsi14 < 40 && t > 0) { r = 6; rt = `RSI ${m.rsi14.toFixed(0)}: Rücksetzer im Aufwärtstrend`; }
+    else if (m.rsi14 < 30) { r = t > 0 ? 15 : 5; rt = `RSI ${m.rsi14.toFixed(0)}: überverkauft${t > 0 ? ' bei positivem Trend' : ''}`; }
+    else if (m.rsi14 < 40 && t > 0) { r = 6; rt = `RSI ${m.rsi14.toFixed(0)}: Rücksetzer bei positivem Trend`; }
   }
   f.push({ name: 'Überhitzung (RSI)', points: r, max: 15, text: rt });
 
