@@ -1,0 +1,41 @@
+# Kursdaten für die App. Ergebnis liegt im Branch "daten" (immer nur ein Commit, damit das Repo klein bleibt).
+#  - vollständig (Historie, News, Analyse): werktags 08:30 und 22:30 UTC
+#  - nur Kurse + Tagesverlauf: alle 15 Minuten von 00:00 bis 22:00 UTC (Asien, Europa, USA)
+name: Kursdaten
+on:
+  schedule:
+    - cron: '30 8 * * 1-5'
+    - cron: '30 22 * * 1-5'
+    - cron: '*/15 0-22 * * 1-5'
+  workflow_dispatch:
+    inputs:
+      modus: { description: 'full oder live', default: 'full' }
+permissions: { contents: write }
+concurrency: { group: daten, cancel-in-progress: false }
+jobs:
+  daten:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: Bisherige Daten holen
+        run: git fetch --depth=1 origin daten && git worktree add daten origin/daten || mkdir -p daten
+      - name: Modus bestimmen
+        id: m
+        run: |
+          M="${{ github.event.inputs.modus }}"
+          S="${{ github.event.schedule }}"
+          if [ -z "$M" ]; then if [ "$S" = "30 8 * * 1-5" ] || [ "$S" = "30 22 * * 1-5" ]; then M=full; else M=live; fi; fi
+          echo "modus=$M" >> "$GITHUB_OUTPUT"
+      - run: npx tsx scripts/update.ts ${{ steps.m.outputs.modus }} daten
+      - name: Daten veröffentlichen
+        run: |
+          rm -rf /tmp/pub && mkdir -p /tmp/pub
+          rsync -a --exclude .git daten/ /tmp/pub/
+          cd /tmp/pub
+          git init -q -b daten && git add -A
+          git -c user.name="Kursdaten-Bot" -c user.email="actions@users.noreply.github.com" commit -qm "Kursdaten $(date -u '+%F %H:%M') UTC"
+          git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" daten

@@ -7,9 +7,11 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "test": "vitest run",
-    "daten": "node scripts/fetch-data.mjs"
+    "daten": "tsx scripts/update.ts full daten"
   },
   "devDependencies": {
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.15",
     "typescript": "^5.9.0",
     "vite": "^6.0.0",
     "vite-plugin-singlefile": "^2.0.0",

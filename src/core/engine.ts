@@ -1,10 +1,14 @@
 // "Text-Engine": formuliert aus der Analyse verständliche Texte und beantwortet Rückfragen.
 // Austauschbar: heute regelbasiert (kostenlos), später z. B. Claude über ein eigenes Backend.
-import type { Analysis, Instrument, Report } from './types';
+import type { Analysis, Instrument, Report, Tone } from './types';
 
 export interface StockContext { instrument: Instrument; analysis: Analysis }
 
 export interface BriefingText { headline: string; paragraphs: string[] }
+
+/** Kurzinfo je Wert für das Tagesbriefing (aus der Übersicht, ohne Kurshistorie). */
+export interface BriefItem { name: string; d1: number; risk: number; sig: number; sl: string; newsTone: Tone }
+export interface BriefIndex { n: string; d1: number }
 
 export interface TextEngine {
   readonly id: string;
@@ -12,7 +16,7 @@ export interface TextEngine {
   readonly available: boolean;
   report(ctx: StockContext): Promise<Report>;
   answer(question: string, ctx: StockContext): Promise<string>;
-  briefing(all: StockContext[]): Promise<BriefingText>;
+  briefing(watch: BriefItem[], indices?: BriefIndex[]): Promise<BriefingText>;
 }
 
 /**

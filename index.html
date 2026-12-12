@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Aktienanalyse</title>
-<meta name="claude:search" content="Persönliche Aktien-App für Einsteiger mit täglichem Briefing zur Watchlist. Zu jeder Aktie gibt es Kursverlauf, Trend, Risikostufe, bewertete Nachrichten, Szenarien als Ausblick und einen Frage-Chat. Heller Himmelblau-Kopf, weiße Karten, orange Akzente. Ähnlich einer Börsen- oder Depot-App.">
+<meta name="claude:search" content="Persönliche Aktien-App für Einsteiger mit Marktüberblick, Suche über hunderte Aktien, Top-Listen, Heatmap und Watchlist. Zu jeder Aktie gibt es Kursverlauf, Trend, Risikostufe, bewertete Nachrichten, Szenarien als Ausblick und einen Frage-Chat. Heller Himmelblau-Kopf, weiße Karten, orange Akzente. Ähnlich einer Börsen- oder Depot-App.">
 <meta name="theme-color" content="#4fb3e8">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Outfit:wght@500;600&display=swap">
@@ -12,19 +12,21 @@
 <body>
 <header class="top">
   <div class="wrap bar">
-    <a class="brand" href="#briefing">Aktienanalyse</a>
+    <a class="brand" href="#markt">Aktienanalyse</a>
     <nav>
-      <a href="#briefing" data-nav="briefing">Briefing</a>
+      <a href="#markt" data-nav="markt">Markt</a>
+      <a href="#alle" data-nav="alle">Alle Werte</a>
       <a href="#einstellungen" data-nav="einstellungen">Einstellungen</a>
     </nav>
   </div>
 </header>
-<div id="banner" class="banner" hidden>Vorschau mit <b>erfundenen Beispieldaten</b>. Echte Tageskurse erscheinen, sobald die App auf GitHub läuft.</div>
+<div id="banner" class="banner" hidden>Vorschau mit <b>erfundenen Beispieldaten</b>. Die echte App mit aktuellen Kursen läuft auf GitHub Pages.</div>
 <main id="app"><p class="wrap loading">Lade Daten …</p></main>
 <footer class="wrap foot">
   <p>Keine Anlageberatung. Die Einschätzungen sind automatisch erzeugt und ersetzen keine eigene Prüfung. <span id="src"></span></p>
 </footer>
 <div id="dlg" class="dlg" hidden></div>
+<div id="tip" class="tip-pop" hidden role="tooltip"></div>
 <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

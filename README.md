@@ -10,9 +10,13 @@ npm install
 npm run dev        # Entwicklungsserver, http://localhost:5173
 npm run build      # erzeugt dist/index.html (eine einzige Datei, im Browser öffnen)
 npm test           # Tests für Kennzahlen, News-Bewertung und Analyse
-npm run daten      # echte Tageskurse + Schlagzeilen aus Yahoo Finance → public/data.json
+npx tsx scripts/update.ts full daten   # alle Tagesdaten → Ordner daten/
+npx tsx scripts/update.ts live daten   # nur aktuelle Kurse + Tagesverlauf
 ```
-Liegt `data.json` neben der App, wird sie automatisch genutzt. Ohne sie zeigt die App einen Hinweis; erfundene Beispieldaten gibt es nur noch als deutlich markierte Vorschau.
+## Daten
+Die App lädt `overview.json` (alle Werte kompakt), `live.json` (Kurse alle 15 Minuten) und `s/<SYMBOL>.json` (Historie + News je Aktie) aus `VITE_DATA_BASE` – auf GitHub Pages ist das der Branch `daten` dieses Repos.
+Der Workflow `daten.yml` erzeugt sie: werktags alle 15 Minuten Kurse, um 08:30 und 22:30 UTC alles (Historie, News, Signale). Universum: DAX, MDAX, Europa-Auswahl, S&P 500 und Nasdaq-100 (aus Wikipedia), Japan, Hongkong/China, weitere Asien (`scripts/lists.ts`).
+Erfundene Beispieldaten gibt es nur als deutlich markierte Vorschau.
 
 ## Kauf-/Verkaufssignal
 `src/core/signal.ts`: Punktzahl −100 bis +100 aus Trend (±30), Momentum 6 Monate (±25), RSI (±15), Nachrichten (±15) und Risiko (−15 bis +5). Stufen: Kaufen ≥ 40, Eher kaufen ≥ 15, Halten, Eher verkaufen ≤ −15, Verkaufen ≤ −40. Regelbasiert, keine persönliche Anlageberatung.

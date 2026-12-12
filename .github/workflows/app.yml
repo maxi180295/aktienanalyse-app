@@ -1,9 +1,9 @@
-# Holt werktags nach US-Börsenschluss frische Daten und veröffentlicht die App auf GitHub Pages.
-name: Tagesdaten und Veröffentlichung
+# Baut die App und veröffentlicht sie auf GitHub Pages (bei jeder Code-Änderung).
+# Die Kursdaten lädt die App direkt aus dem Branch "daten" (siehe daten.yml).
+name: App veröffentlichen
 on:
-  schedule: [{ cron: '30 22 * * 1-5' }]
-  workflow_dispatch:
   push: { branches: [main] }
+  workflow_dispatch:
 permissions: { contents: read, pages: write, id-token: write }
 concurrency: { group: pages, cancel-in-progress: true }
 jobs:
@@ -12,11 +12,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: 22 }
+        with: { node-version: 22, cache: npm }
       - run: npm ci
       - run: npm test
-      - run: node scripts/fetch-data.mjs public/data.json
       - run: npm run build
+        env:
+          VITE_DATA_BASE: https://raw.githubusercontent.com/${{ github.repository }}/daten/
       - uses: actions/upload-pages-artifact@v3
         with: { path: dist }
   deploy:

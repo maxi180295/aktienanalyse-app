@@ -1,5 +1,5 @@
 // Regelbasierte Text-Engine: erzeugt Briefings, Einschätzungen und Antworten aus Vorlagen.
-import type { BriefingText, StockContext, TextEngine } from './engine';
+import type { BriefIndex, BriefItem, BriefingText, StockContext, TextEngine } from './engine';
 import type { Report } from './types';
 import { fmtPct, volWord } from './analysis';
 
@@ -29,20 +29,21 @@ export class RuleEngine implements TextEngine {
     return { headline, summary, riskText, outlook, beginnerTip };
   }
 
-  async briefing(all: StockContext[]): Promise<BriefingText> {
-    if (!all.length) return { headline: 'Deine Watchlist ist leer', paragraphs: ['Füge Aktien hinzu, um ein tägliches Briefing zu bekommen.'] };
-    const sorted = [...all].sort((x, y) => y.analysis.metrics.change1d - x.analysis.metrics.change1d);
-    const avg = all.reduce((s, c) => s + c.analysis.metrics.change1d, 0) / all.length;
-    const up = all.filter(c => c.analysis.metrics.change1d > 0).length;
+  async briefing(all: BriefItem[], indices: BriefIndex[] = []): Promise<BriefingText> {
+    const p: string[] = [];
+    if (indices.length) p.push('Märkte: ' + indices.map(i => `${i.n} ${fmtPct(i.d1)}`).join(', ') + '.');
+    if (!all.length) return { headline: 'Deine Watchlist ist leer', paragraphs: [...p, 'Füge Aktien hinzu, um ein tägliches Briefing zu bekommen.'] };
+    const sorted = [...all].sort((x, y) => y.d1 - x.d1);
+    const avg = all.reduce((s, c) => s + c.d1, 0) / all.length;
+    const up = all.filter(c => c.d1 > 0).length;
     const mood = avg > 0.7 ? 'freundlicher Tag' : avg > 0.1 ? 'leicht positiver Tag' : avg < -0.7 ? 'schwacher Tag' : avg < -0.1 ? 'leicht negativer Tag' : 'ruhiger Tag';
     const best = sorted[0], worst = sorted[sorted.length - 1];
-    const p: string[] = [];
     p.push(`${up} von ${all.length} Werten deiner Watchlist liegen im Plus, im Schnitt ${fmtPct(avg)}.`);
-    if (all.length > 1) p.push(`Stärkster Wert: ${best.instrument.name} (${fmtPct(best.analysis.metrics.change1d)}). Schwächster: ${worst.instrument.name} (${fmtPct(worst.analysis.metrics.change1d)}).`);
-    const risky = all.filter(c => c.analysis.risk.level >= 4);
-    if (risky.length) p.push(`Erhöhtes Risiko derzeit bei: ${risky.map(c => c.instrument.name).join(', ')}.`);
-    const neg = all.filter(c => c.analysis.newsTone === 'negativ');
-    if (neg.length) p.push(`Negative Schlagzeilen bei: ${neg.map(c => c.instrument.name).join(', ')} – lohnt einen Blick in die Details.`);
+    if (all.length > 1) p.push(`Stärkster Wert: ${best.name} (${fmtPct(best.d1)}). Schwächster: ${worst.name} (${fmtPct(worst.d1)}).`);
+    const risky = all.filter(c => c.risk >= 4);
+    if (risky.length) p.push(`Erhöhtes Risiko derzeit bei: ${risky.map(c => c.name).join(', ')}.`);
+    const neg = all.filter(c => c.newsTone === 'negativ');
+    if (neg.length) p.push(`Negative Schlagzeilen bei: ${neg.map(c => c.name).join(', ')}.`);
     p.push('Tagesbewegungen von 1–2 % sind bei Aktien normal. Wichtiger als ein einzelner Tag ist die Richtung über Monate.');
     return { headline: `Ein ${mood} für deine Watchlist`, paragraphs: p };
   }
